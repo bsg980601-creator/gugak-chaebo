@@ -1,0 +1,5 @@
+Salamander Grand Piano — Alexander Holm (Yamaha C5)
+라이선스: CC BY 3.0  http://creativecommons.org/licenses/by/3.0/
+원본: https://archive.org/details/SalamanderGrandPianoV3
+mp3 변환본: https://github.com/Tonejs/audio (salamander)
+바꾼 점: 없음 (앱이 재생할 때 세기를 고른다)

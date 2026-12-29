@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>국악채보 (시험판)</title><meta name="description" content="국악기 연주를 듣고 오선보와 정간보로 받아적는 웹앱. 시험판."><link rel="stylesheet" href="style.css?v=12291703"></head><body>
+<header class="top">
+  <b class="logo">국악채보 <span class="beta">시험판</span></b>
+  <button id="bLib">보관함</button><button id="bNew">새 악보</button><button id="bFile">음원 넣기</button>
+  <input type="file" id="fIn" accept="audio/*,.json" hidden>
+  <span class="sp"></span>
+  <span class="menu"><button id="bExp">내보내기</button><div class="pop" id="expPop" hidden>
+    <button data-x="pdf">PDF · 인쇄</button><button data-x="xml">MusicXML (뮤즈스코어·시벨리우스)</button><button data-x="mid">MIDI</button><button data-x="wav">녹음 원본 WAV</button><button data-x="json">작업 파일</button></div></span>
+  <button id="bHelp">단축키</button><button id="bInfo">정보</button>
+</header>
+<section class="setup" aria-label="받아적기">
+  <label>악기<select id="inst"></select></label>
+  <label>장단·박자<select id="meter"></select></label>
+  <label id="custL" hidden>박 수<span class="row"><input id="cN" type="number" min="1" max="24" value="5"><select id="cD"><option value="2">2분박</option><option value="3">3분박</option></select></span></label>
+  <label><span class="lb">빠르기 <span id="bpmU"></span></span><span class="row"><button id="bpmD" aria-label="느리게">−</button><input id="bpm" type="number" min="20" max="300"><button id="bpmP" aria-label="빠르게">+</button><button id="tap">두드려 맞추기</button></span></label>
+  <label>메트로놈<span class="row"><input id="vol" type="range" min="0" max="1" step="0.05" value="0.7" aria-label="메트로놈 크기"><span class="chk"><input id="subs" type="checkbox"> 소박</span></span></label>
+  <button id="go" class="go">시작</button>
+  <div class="live"><div id="lamps"></div><div id="stat">시작을 누르면 메트로놈이 켜지고, 첫 소리가 1박이 돼</div><div class="lv"><i id="lvl"></i></div></div>
+</section>
+<section class="tools" id="tools" aria-label="고치기">
+  <span class="g seg"><button data-v="staff" class="on">오선보</button><button data-v="jg">정간보</button></span>
+  <span class="g"><button id="undo" title="⌘Z">되돌리기</button><button id="redo" title="⇧⌘Z">다시</button></span>
+  <span class="g"><button id="inp" title="N">음표 넣기</button></span>
+  <span class="g" id="durs"></span>
+  <span class="g"><button data-a="up" title="↑">음 ↑</button><button data-a="dn" title="↓">음 ↓</button><button data-a="l" title="⌥←">앞으로</button><button data-a="r" title="⌥→">뒤로</button></span>
+  <span class="g"><button data-a="split" title="X">나누기</button><button data-a="join" title="J">잇기</button><button data-a="del" title="Delete">지우기</button></span>
+  <span class="g" id="orns"></span>
+  <span class="g"><button id="bSide">설정</button></span>
+</section>
+<section class="pal" id="pal" aria-label="율명"></section>
+<main>
+  <div class="scroll" id="scroll"><article class="paper" id="paper">
+    <div class="ttl"><input id="title" placeholder="제목" aria-label="제목"><div class="sub"><span id="info"></span><input id="by" placeholder="연주·작곡" aria-label="연주자"></div></div>
+    <div id="score"></div></article></div>
+  <aside id="side">
+    <h3>선택한 음</h3><div id="selBox"></div>
+    <h3>표기</h3>
+    <label>조표<select id="key"></select></label>
+    <label>자리표<select id="clef"><option value="treble">높은음자리</option><option value="bass">낮은음자리</option></select></label>
+    <label>황종(黃) 음높이<select id="hw"></select></label><button id="hwSel">선택한 음을 황종으로</button>
+    <label>율명 글자<select id="yl"><option value="h">한자</option><option value="k">한글</option></select></label>
+    <div class="row"><button data-a="barAdd">마디 넣기</button><button data-a="barDel">마디 지우기</button></div>
+    <div class="row"><button data-a="allL">첫 박 ◀</button><button data-a="allR">첫 박 ▶</button></div>
+    <h3>받아적기</h3>
+    <label>가장 잘게<select id="grid"><option value="auto">자동 (16분+셋잇단)</option><option value="8">8분음표</option><option value="16">16분음표</option><option value="32">32분음표</option><option value="T">셋잇단</option></select></label>
+    <label>같은 음 끊김 민감도<input id="sens" type="range" min="0.5" max="2" step="0.1" value="1"></label>
+    <label>떠는 음<select id="yo"><option value="1">한 음으로 (요성)</option><option value="0">들린 대로 쪼개기</option></select></label>
+    <label>악기 기준음<select id="tm"><option value="auto">자동으로 맞춤</option><option value="fix">A = 440 고정</option></select></label>
+    <p id="tuneV" class="dim"></p>
+    <button id="re">녹음으로 다시 받아적기</button>
+    <label>마이크<select id="mic"><option value="">기본 마이크</option></select></label>
+  </aside>
+</main>
+<section class="dock">
+  <div class="trans"><button id="play" class="pl">재생</button><span class="seg"><button data-p="syn" class="on">악보 소리</button><button data-p="org">녹음</button><button data-p="both">같이</button></span>
+    <label class="in">속도<select id="spd"><option value="1">100%</option><option value="0.75">75%</option><option value="0.5">50%</option></select></label>
+    <label class="in">연주<select id="how"><option value="perf">연주대로 (농현·밀당 그대로)</option><option value="score">악보 박자대로</option></select></label>
+    <label class="in">음색<select id="tim"><option value="syn">기본</option><option value="west">서양악기</option><option value="piano">피아노</option></select></label><span class="chk"><input type="checkbox" id="pm"> 메트로놈</span><span class="chk"><input type="checkbox" id="loop"> 선택 구간 반복</span><span class="sp"></span><span class="dim" id="curI">실제 음 곡선</span></div>
+  <canvas id="curve" height="130"></canvas>
+</section>
+<dialog id="dlg"></dialog><div id="toast" role="status"></div>
+<script src="vendor/vexflow.js?v=12291703"></script><script src="dsp.js?v=12291703"></script><script src="score.js?v=12291703"></script><script src="perf.js?v=12291703"></script><script src="app.js?v=12291703"></script>
+</body></html>

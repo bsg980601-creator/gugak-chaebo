@@ -1,0 +1,4 @@
+FluidR3 GM 사운드폰트 — Frank Wen
+음마다 mp3 로 뽑은 것: https://github.com/gleitz/midi-js-soundfonts (FluidR3_GM)
+라이선스: 배포처 표기 CC BY 3.0  https://creativecommons.org/licenses/by/3.0/us/
+바꾼 점: 리코더·소프라노 색소폰·비올라·하프의 일부 음만 골랐고 파일 이름을 음 번호로 바꿨다
