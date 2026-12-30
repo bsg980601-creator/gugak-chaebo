@@ -75,7 +75,18 @@
     }
     return res;
   }
-  function engrave(segs, m, bpm, grid, inst, lv, q) {
+  // 요성은 한 가지 물결이 아니라 잘게(yo)·굵게(yb)·굵게 시작해 잘게(yd)·곧게 내다 나중에(yl) 로 가려 적는다.
+  // 굵고 잔 경계 1.0반음: 국악원 단음에서 얕은 농현은 0.2~0.7, 깊은 농현은 1.4~2.4 였다. 근거: tests/gate/기준_요성부호.md
+  function yosung(notes, q) {
+    if (!q || !g.DSP) return;
+    for (const n of notes) {
+      const v = g.DSP.vib(q, Math.round((n.s[0] + 0.04) * 100), Math.round(n.s[1] * 100)); if (!v || v.w < 0.24) continue;
+      const k = v.w1 >= 1 && v.w1 / v.w2 >= 1.6 ? 'yd' : v.on > Math.max(0.3, v.len * 0.3) ? 'yl' : v.w >= 1 ? 'yb' : '';
+      n.o = [...n.o.filter(x => x !== 'yo' && x !== 'jeon'), 'yo']; if (k) n.o.push(k);
+    }
+  }
+  function engrave(segs, m, bpm, grid, inst, lv, q) { const r = engrave0(segs, m, bpm, grid, inst, lv, q); yosung(r.notes, segs.q || q); return r; }
+  function engrave0(segs, m, bpm, grid, inst, lv, q) {
     const full = S.quantize(segs, m, bpm, grid, inst); if (!LV[lv] || grid === 'T' || full.notes.length < 2) return full;
     const V = Object.assign({}, LV[lv]), u = S.spt(m, bpm), org = full.origin, E = segs.map(s => ({ a: s.a, b: s.b, p: s.p, m: s.m, on: s.on, o: s.orn ? [s.orn] : [], gr: [] })), n0 = E.length;
     const min = grid === '8' ? 12 : grid === '16' ? 6 : grid === '32' ? 3 : 6 * u > 0.17 ? 3 : 6;

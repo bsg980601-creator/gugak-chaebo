@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>국악채보 (시험판)</title><meta name="description" content="국악기 연주를 듣고 오선보와 정간보로 받아적는 웹앱. 시험판."><link rel="stylesheet" href="style.css?v=12301245"></head><body>
+<title>국악채보 (시험판)</title><meta name="description" content="국악기 연주를 듣고 오선보와 정간보로 받아적는 웹앱. 시험판."><link rel="stylesheet" href="style.css?v=12301400"></head><body>
 <header class="top">
   <b class="logo">국악채보 <span class="beta">시험판</span></b>
   <button id="bLib">보관함</button><button id="bNew">새 악보</button><button id="bFile">음원 넣기</button>
@@ -34,7 +34,7 @@
 <main>
   <div class="scroll" id="scroll"><article class="paper" id="paper">
     <div class="ttl"><input id="title" placeholder="제목" aria-label="제목"><div class="sub"><span id="info"></span><input id="by" placeholder="연주·작곡" aria-label="연주자"></div></div>
-    <div id="score"></div></article></div>
+    <div id="score"></div><div id="lg" class="lg" aria-label="부호 풀이"></div></article></div>
   <aside id="side">
     <h3>선택한 음</h3><div id="selBox"></div>
     <h3>표기</h3>
@@ -62,5 +62,5 @@
   <canvas id="curve" height="130"></canvas>
 </section>
 <dialog id="dlg"></dialog><div id="toast" role="status"></div>
-<script src="vendor/vexflow.js?v=12301245"></script><script src="dsp.js?v=12301245"></script><script src="score.js?v=12301245"></script><script src="engrave.js?v=12301245"></script><script src="perf.js?v=12301245"></script><script src="app.js?v=12301245"></script>
+<script src="vendor/vexflow.js?v=12301400"></script><script src="dsp.js?v=12301400"></script><script src="score.js?v=12301400"></script><script src="engrave.js?v=12301400"></script><script src="perf.js?v=12301400"></script><script src="app.js?v=12301400"></script>
 </body></html>

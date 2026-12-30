@@ -272,7 +272,23 @@
       }
       out.push({ a: g.a * HOP, b: g.b * HOP, m, p: g.yo ? Math.round(m) : g.s, on: g.on, orn });
     }
-    return out;
+    out.q = q; return out;
   }
-  g.DSP = { Tracker, voicing, segment, estimateTune, HOP };
+  // 떨기 재기: 느린 흐름을 뺀 높이 곡선의 봉우리·골을 짚어 폭(반음)·속도·떨기 시작한 때를 낸다. 끊기지 않고 이어진 떨림만 센다
+  function vib(q, a, b) {
+    const v = []; for (let i = Math.max(0, a); i < Math.min(b, q.length); i++) v.push(q[i] || v[v.length - 1] || 0);
+    while (v.length && !v[0]) v.shift(); const n = v.length; if (n < 20) return null;
+    const s = [0]; for (const x of v) s.push(s[s.length - 1] + x);
+    const d = v.map((x, i) => { const k = Math.max(6, Math.min(15, i, n - 1 - i)), l = Math.max(0, i - k), h = Math.min(n, i + k + 1); return x - (s[h] - s[l]) / (h - l); });
+    const E = [], G = 0.18; let hi = 0, lo = 0, dir = 0;
+    for (let i = 1; i < n; i++) {
+      if (d[i] > d[hi]) hi = i; if (d[i] < d[lo]) lo = i;
+      if (dir >= 0 && d[hi] - d[i] > G) { if (dir || hi) E.push(hi); dir = -1; lo = i; } else if (dir <= 0 && d[i] - d[lo] > G) { if (dir || lo) E.push(lo); dir = 1; hi = i; }
+    }
+    let run = [], best = []; for (let i = 1; i < E.length; i++) { const w = Math.abs(v[E[i]] - v[E[i - 1]]), t = E[i] - E[i - 1]; if (t >= 4 && t <= 25 && w > G && w < 4.5) run.push({ t: E[i - 1], e: E[i], w }); else run = []; if (run.length > best.length) best = run; }
+    if (best.length < 4) return null;
+    const md = z => [...z].sort((x, y) => x - y)[z.length >> 1], k = Math.max(2, Math.round(best.length / 3));
+    return { w: md(best.map(h => h.w)), hz: 50 / md(best.map(h => h.e - h.t)), on: best[0].t * HOP, len: n * HOP, w1: md(best.slice(0, k).map(h => h.w)), w2: md(best.slice(-k).map(h => h.w)) };
+  }
+  g.DSP = { Tracker, voicing, segment, estimateTune, vib, HOP };
 })(typeof window !== 'undefined' ? window : globalThis);

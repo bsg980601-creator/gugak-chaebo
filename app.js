@@ -11,7 +11,10 @@
     I('gayageum', '가야금', 'pluck', 75, 1100, 'treble', 107), I('geomungo', '거문고', 'pluck', 55, 700, 'bass', 106),
     I('voice', '소리(노래)', 'voice', 75, 1000, 'treble', 52), I('any', '그 밖의 악기', 'wind', 70, 1700, 'treble', 73)];
   const inst = id => INST.find(i => i.id === id) || INST[0];
-  const ORN = [['yo', '요성'], ['toe', '퇴성'], ['chu', '추성'], ['jeon', '전성'], ['kk', '꺾는음']];
+  // 실제 연주 음원으로 정답과 맞춰 본 악기와, 음역만 맞춰 둔 악기를 갈라 적는다
+  const INSTS = '<div class="insts"><p><b>받아적을 수 있는 악기</b></p><p><i>산조 연주로 시험함</i> 대금 · 피리 · 해금 · 아쟁 · 가야금 · 거문고</p><p><i>음역 설정만 있음</i> 산조대금 · 소금 · 단소 · 태평소 · 소리(노래) · 그 밖의 악기</p><p>한 번에 한 음씩 내는 독주만 돼. 장구·꽹과리 같은 타악기와 합주는 아직 안 돼.</p></div>';
+  const YO = [['yo', '잔요성', '잘게 떠는 소리'], ['yb', '굵은 요성', '굵게 떠는 소리'], ['yd', '굵게→잘게', '굵게 떨다 잘게 떠는 소리'], ['yl', '늦은 요성', '곧게 내다 나중에 떠는 소리']], yoOf = o => !o.includes('yo') ? '' : ['yd', 'yl', 'yb'].find(k => o.includes(k)) || 'yo';
+  const ORN = [...YO, ['toe', '퇴성', '흘러내리는 소리'], ['chu', '추성', '밀어 올리는 소리'], ['jeon', '전성', '굴리는 소리'], ['kk', '꺾는음', '꺾는 소리']];
   const NN = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
   const YN = ['황종', '대려', '태주', '협종', '고선', '중려', '유빈', '임종', '이칙', '남려', '무역', '응종'];
   const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem('gc_' + k); localStorage.setItem('gc_' + k, v); } catch (e) { return null; } };
@@ -97,7 +100,8 @@
   function drawLine(div, ln, W, head, idx, last) {
     let hi = 0, lo = 99;
     for (const b of ln.bars) for (const k of b.tk) if (k.n) for (const p of [k.n.p, ...k.n.gr]) { const d = diat(p); hi = Math.max(hi, d); lo = Math.min(lo, d); }
-    const bd = botD(), top = Math.max(0, hi - bd - 11) * 5 + (ln.bars.some(b => b.tk.some(k => k.trip)) ? 14 : 0), bot = Math.max(0, bd - 3 - lo) * 5;
+    const bd = botD(), hiO = Math.max(0, ...ln.bars.flatMap(b => b.tk.filter(k => k.n && !k.tieIn && k.n.o.some(o => o !== 'toe' && o !== 'chu')).map(k => { const s = S.spell(k.n.p, doc.key); return s.oct * 7 + 'CDEFGAB'.indexOf(s.L) + 1; }))); // 부호 붙은 가장 높은 음: 위에 부호 자리를 비운다 (높은 음에서 물결이 음표 머리에 겹쳤다)
+    const top = Math.max(Math.max(0, hi - bd - 11) * 5, hiO ? 18 + Math.max(0, hiO - 1 - bd - 8) * 5 : 0) + (ln.bars.some(b => b.tk.some(k => k.trip)) ? 14 : 0), bot = Math.max(0, bd - 3 - lo) * 5;
     const lyr = ln.bars.some(b => b.tk.some(k => k.n && k.n.w)) ? 20 : 0, H = 112 + top + bot + lyr;
     const r = new VF.Renderer(div, VF.Renderer.Backends.SVG); r.resize(W, H);
     const ctx = r.getContext(), svg = div.querySelector('svg');
@@ -160,14 +164,22 @@
     }
     return { svg, toks, W, H, yBot: y + 80 };
   }
-  // 시김새: 요성=물결, 퇴성/추성=머리에서 흘러내림/올림, 나머지는 글자
+  // 부호 모양은 국립중앙도서관 «점자 악보 제작 지침» 표 2-5(굵게 C〰 · 잘게 〰 · 퇴성 · 추성 · 전성)와 국악체험촌 기보법 표(굵게→잘게)를 따랐다. «늦은 요성»은 곧은 줄 뒤에 물결을 붙인 우리 조합
+  function yoPath(o, w, k, P) { // P(가로, 세로) → 좌표. 정간보는 세로로 돌려 그린다
+    const kd = yoOf(o), big = kd === 'yd' || o.includes('yb'); let u = 0, d = ''; const f = (a, b) => P(a * k, b * k).map(x => x.toFixed(1)).join(' '); w /= k;
+    if (big) { d = `M${f(5.5, -4.5)}Q${f(0, -6)} ${f(0, -1)}Q${f(0, 4)} ${f(6, 1)}`; u = 6; } else d = `M${f(0, 0)}`;
+    if (kd === 'yl') { const z = Math.max(8, w * 0.4); d += (u ? '' : '') + `L${f(u + z, u ? 1 : 0)}`; u += z; }
+    const p = big ? 9 : 6.5, N = Math.max(big ? 2 : 3, Math.round((w - u) / p)); for (let i = 0; i < N * 2; i++) { const a = kd === 'yd' ? 7.5 - 5.5 * i / (N * 2 - 1) : big ? 7 : 4, y0 = u && big ? 1 - Math.min(1, i / 2) : 0; d += `Q${f(u + p / 4, (i % 2 ? a : -a) + y0)} ${f(u + p / 2, 0)}`; u += p / 2; }
+    return d;
+  }
+  const jeonPath = (x, y, k) => `M${x - 4.5 * k} ${y - 5 * k}L${x + 4.5 * k} ${y - 6 * k}M${x + 0.8 * k} ${y - 9 * k}Q${x} ${y - 4 * k} ${x - 2.6 * k} ${y}Q${x + 5 * k} ${y - 4.5 * k} ${x + 4.6 * k} ${y - 0.2 * k}Q${x + 4 * k} ${y + 4 * k} ${x - 2 * k} ${y + 3.6 * k}`;
   function ornMarks(svg, o, x, y, w, ny) {
     const a = { fill: 'none', stroke: '#15191b', 'stroke-width': 1.5, 'stroke-linecap': 'round' }, path = d => el(svg, 'path', Object.assign({ d }, a));
-    if (o.includes('yo')) path(`M${x} ${y}` + 'q2 -5 4 0t4 0'.repeat(Math.round(w / 8)));
-    if (o.includes('toe')) path(`M${x + 14} ${ny}q8 1 11 11m-4 -3l4 3l2 -5`);
-    if (o.includes('chu')) path(`M${x + 14} ${ny}q8 -1 11 -11m-4 3l4 -3l2 5`);
-    const t = [o.includes('jeon') && '전', o.includes('kk') && '꺾'].filter(Boolean).join('·');
-    if (t) el(svg, 'text', { x: x + 5, y: y - (o.includes('yo') ? 7 : 0), 'text-anchor': 'middle', 'font-size': 11 }, t);
+    if (o.includes('yo')) path(yoPath(o, w, 1, (a, b) => [x + a, y + b]));
+    if (o.includes('toe')) path(`M${x + 14} ${ny}q8 1 11 12`);
+    if (o.includes('chu')) path(`M${x + 14} ${ny}q8 -1 11 -12`);
+    if (o.includes('jeon')) path(jeonPath(x + 5, y - (o.includes('yo') ? 12 : 1), 0.9));
+    if (o.includes('kk')) el(svg, 'text', { x: x + (o.includes('jeon') ? 18 : 5), y: y - (o.includes('yo') ? 8 : 0), 'text-anchor': 'middle', 'font-size': 11 }, '꺾');
   }
 
   // ───────── 정간보: 한 줄 = 한 장단, 오른쪽 → 왼쪽. 정간 안은 위→아래 소박, 그 안은 왼→오
@@ -225,18 +237,24 @@
     const g = n.gr.length, x = cx + fs * 0.62, a = { fill: 'none', stroke: '#c0281c', 'stroke-width': 1.4, 'stroke-linecap': 'round' }, path = d => el(svg, 'path', Object.assign({ d }, a));
     n.gr.forEach((p, i) => yulText(svg, p, cx - fs * 0.35 - (g - i) * fs * 0.42, cy - fs * 0.32, fs * 0.42));
     yulText(svg, n.p, cx + (g ? fs * 0.12 : 0), cy, fs);
-    if (n.o.includes('yo')) path(`M${x} ${cy - 9}q4 2.2 0 4.5t0 4.5t0 4.5t0 4.5`);
-    if (n.o.includes('toe')) path(`M${x} ${cy - 4}q5 2 5 10m-3 -3l3 3l2 -4`);
-    if (n.o.includes('chu')) path(`M${x} ${cy + 6}q5 -2 5 -10m-3 3l3 -3l2 4`);
-    const t = (n.o.includes('jeon') ? '전' : '') + (n.o.includes('kk') ? '꺾' : ''); if (t) el(svg, 'text', { x: x - 1, y: cy + fs * 0.5, 'font-size': 9, fill: '#c0281c' }, t);
+    if (n.o.includes('yo')) { const big = n.o.includes('yb') || n.o.includes('yd'), L = Math.min(20, fs * 1.05); path(yoPath(n.o, L, big ? 0.72 : 0.85, (a, b) => [x + (big ? 4 : 1) + b, cy - L / 2 + a])); }
+    if (n.o.includes('toe')) path(`M${x} ${cy - 4}q6 2 6 11`);
+    if (n.o.includes('chu')) path(`M${x} ${cy + 6}q6 -2 6 -11`);
+    if (n.o.includes('jeon')) path(jeonPath(x + 3, cy + fs * 0.42, 0.7)); if (n.o.includes('kk')) el(svg, 'text', { x: x - 1, y: cy + fs * 0.5, 'font-size': 9, fill: '#c0281c' }, '꺾');
   }
 
   function render() {
     if (!doc.notes.length && !R && !input) {
-      $('#score').innerHTML = '<div class="empty"><b>아직 받아적은 가락이 없어</b>악기와 장단을 고르고 시작을 눌러 연주해. 직접 적으려면 «음표 넣기»를 눌러.</div>';
+      $('#score').innerHTML = '<div class="empty"><b>아직 받아적은 가락이 없어</b><ol><li>악기 고르기</li><li>장단과 빠르기 맞추기</li><li>«시작»을 누르면 메트로놈이 켜져. 연주한 첫 소리가 1박이 돼</li></ol><p>직접 적으려면 «음표 넣기»를 눌러.</p>' + INSTS + '</div>';
       $('#score').dataset.v = ''; sys = [];
     } else view === 'jg' ? renderJG() : renderStaff();
-    marks(); drawCurve();
+    legend(); marks(); drawCurve();
+  }
+  const ornIcon = k => { const v = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); v.setAttribute('viewBox', '0 0 34 20'); v.setAttribute('class', 'oi'); const o = YO.some(y => y[0] === k) ? ['yo', k] : [k]; ornMarks(v, o, k === 'toe' || k === 'chu' ? -8 : k === 'jeon' || k === 'kk' ? 11 : 2, k === 'jeon' || k === 'kk' ? 13 : 10, 30, k === 'chu' ? 16 : 5); return v.outerHTML; };
+  // 이 악보에 쓴 부호만 풀이해 준다 (인쇄에도 나간다)
+  function legend() {
+    const u = new Set(); if (sys.length) for (const n of doc.notes) { if (yoOf(n.o)) u.add(yoOf(n.o)); n.o.forEach(k => YO.some(y => y[0] === k) || u.add(k)); }
+    $('#lg').innerHTML = ORN.filter(z => u.has(z[0])).map(([k, t, s]) => `<span>${ornIcon(k)}${s}</span>`).join('');
   }
   const one1 = () => sel.size === 1 ? doc.notes.find(n => sel.has(n.id)) : null;
   function marks() {
@@ -246,7 +264,7 @@
     $$('#tools [data-a],#orns button').forEach(x => x.disabled = !sel.size);
     $$('#durs [data-d]').forEach(x => x.classList.toggle('on', +x.dataset.d === baseOf(cur)));
     $('#dot').classList.toggle('on', isDot(cur)); $('#trp').classList.toggle('on', isTrip(cur));
-    $$('#orns [data-o]').forEach(x => x.classList.toggle('on', !!one && one.o.includes(x.dataset.o)));
+    $$('#orns [data-o]').forEach(x => x.classList.toggle('on', !!one && (YO.some(y => y[0] === x.dataset.o) ? yoOf(one.o) === x.dataset.o : one.o.includes(x.dataset.o))));
     if (one) {
       const u = S.yul(one.p, doc.hw), nm = u.oct > 0 ? ['', '청', '중청'][Math.min(2, u.oct)] : ['', '배', '배탁'][Math.min(2, -u.oct)];
       b.innerHTML = `<span class="big">${u.h}</span> ${nm}${YN[u.i]} · ${NN[S.pc(one.p)]}${Math.floor(one.p / 12) - 1}<input id="gu" placeholder="구음·가사" aria-label="구음·가사">`;
@@ -453,7 +471,7 @@
     }
     const det = src.detune; det.value = base; const e = o.includes('toe') ? -200 : o.includes('chu') ? 200 : 0;
     if (e) { det.setValueAtTime(base, t + d * 0.65); det.linearRampToValueAtTime(base + e, t + d); }
-    if (o.includes('yo')) { const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = 5; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(45, t + Math.min(0.3, d / 2)); l.connect(lg); lg.connect(det); l.start(t); l.stop(t + d + 0.1); }
+    if (o.includes('yo')) { const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = 4.2; const z = yoOf(o), A = z === 'yd' || o.includes('yb') ? 90 : 30, t0 = z === 'yl' ? t + d * 0.4 : t; /* 깊은 농현 폭 1.8반음·얕은 농현 0.6반음, 초당 4.2번 = 국악원 단음 실측 */ lg.gain.setValueAtTime(0, t); lg.gain.setValueAtTime(0, t0); lg.gain.linearRampToValueAtTime(A, t0 + Math.min(0.2, d / 4)); if (z === 'yd') lg.gain.linearRampToValueAtTime(25, t + d); l.connect(lg); lg.connect(det); l.start(t); l.stop(t + d + 0.1); }
     if (!B) src.start(t); src.stop(t + d + rel);
   }
   function hear(p) { if (R || P) return; AC(); if (hg) hg.disconnect(); hg = ac.createGain(); hg.gain.value = 0.8; hg.connect(ac.destination); voice(hg, p, ac.currentTime + 0.01, 0.35, [], inst(doc.inst).kind); }
@@ -587,7 +605,7 @@
   function live() {
     if (!R) return; const a = performance.now(), fr = R.tr.frames, n = fr.p.length;
     if (doc.tm === 'fix') R.tune = 0; else if (R.tune == null || n < 800) { const e = D.estimateTune(fr); if (e != null) R.tune = e; }
-    const sg = D.segment(fr, R.I0, { sens: doc.sens, yo: +doc.yo, tune: R.tune || 0 }).filter(long);
+    const sg0 = D.segment(fr, R.I0, { sens: doc.sens, yo: +doc.yo, tune: R.tune || 0 }), sq = sg0.q, sg = sg0.filter(long); sg.q = sq;
     if (sg.length) {
       if (R.first == null) { anchor(sg[0].a); $('#stat').textContent = '받아적는 중'; }
       doc.tune = R.tune || 0; const q = S.engrave(sg, R.m, doc.bpm, doc.grid, R.I0, doc.den || 'full'); q.notes.forEach((k, i) => k.id = 'L' + i);
@@ -717,9 +735,9 @@
   opt('#hw', Array.from({ length: 36 }, (_, i) => i + 45).map(p => [p, `${NN[p % 12]}${Math.floor(p / 12) - 1}${p === 63 ? ' (기본)' : ''}`]));
   const durSvg = d => `<svg viewBox="0 0 20 28"><ellipse cx="8" cy="22" rx="5" ry="3.6" transform="rotate(-20 8 22)" fill="${d >= 48 ? 'none' : 'currentColor'}" stroke="currentColor" stroke-width="1.6"/>${d < 96 ? '<path d="M12.6 21V3" stroke="currentColor" stroke-width="1.6"/>' : ''}${Array.from({ length: d < 24 ? Math.log2(24 / d) : 0 }, (_, i) => `<path d="M12.6 ${3 + i * 4.5}q1 4 6 7" fill="none" stroke="currentColor" stroke-width="1.8"/>`).join('')}</svg>`;
   $('#durs').innerHTML = [[96, '온음표 7'], [48, '2분음표 6'], [24, '4분음표 5'], [12, '8분음표 4'], [6, '16분음표 3'], [3, '32분음표 2']].map(([d, t]) => `<button data-d="${d}" title="${t}" aria-label="${t}">${durSvg(d)}</button>`).join('') + '<button id="dot" title="점음표 .">점</button><button id="trp" title="셋잇단 T">셋</button>';
-  $('#orns').innerHTML = ORN.map(([k, t]) => `<button data-o="${k}">${t}</button>`).join('') + '<button id="gr">꾸밈음</button>';
+  $('#orns').innerHTML = ORN.map(([k, t, s]) => `<button data-o="${k}" title="${s}">${ornIcon(k)}${t}</button>`).join('') + '<button id="gr">꾸밈음</button>';
   $$('#durs [data-d]').forEach(b => b.onclick = () => setDur(+b.dataset.d)); $('#dot').onclick = dotT; $('#trp').onclick = tripT;
-  $$('#orns [data-o]').forEach(b => b.onclick = () => edit(() => { const p = picked(), k = b.dataset.o, all = p.every(n => n.o.includes(k)); for (const n of p) n.o = all ? n.o.filter(x => x !== k) : [...new Set([...n.o, k])]; }));
+  $$('#orns [data-o]').forEach(b => b.onclick = () => edit(() => { const p = picked(), k = b.dataset.o, y = YO.some(z => z[0] === k), all = p.every(n => y ? yoOf(n.o) === k : n.o.includes(k)); for (const n of p) n.o = y ? [...n.o.filter(x => !YO.some(z => z[0] === x)), ...(all ? [] : [...new Set(['yo', k])])] : all ? n.o.filter(x => x !== k) : [...new Set([...n.o, k])]; }));
   $('#gr').onclick = () => edit(() => { for (const n of picked()) n.gr = n.gr.length ? [] : [undiat(diat(n.p) + 1)]; });
   $$('button[data-a]').forEach(b => b.onclick = () => act[b.dataset.a]()); $('#pal').onclick = e => { const b = e.target.closest('button'); if (b) setPitch(o => o * 12 + +b.dataset.pc); };
   $('#undo').onclick = () => hist(undo, redo); $('#redo').onclick = () => hist(redo, undo); $('#inp').onclick = () => setMode(!input);
@@ -754,7 +772,7 @@
   $('#bSide').onclick = () => { $('#side').classList.toggle(innerWidth > 900 ? 'shut' : 'open'); render(); }; $('#bLib').onclick = lib; $('#bNew').onclick = async () => { await fresh(); reset(); };
   $('#bFile').onclick = () => $('#fIn').click(); $('#fIn').onchange = e => { const f = e.target.files[0]; if (f) (/\.json$/i.test(f.name) ? importJson(f) : importAudio(f)).finally(() => { $('#fIn').value = ''; }); };
   $('#bExp').onclick = e => { e.stopPropagation(); $('#expPop').hidden = !$('#expPop').hidden; }; addEventListener('click', () => { $('#expPop').hidden = true; }); $$('[data-x]').forEach(b => b.onclick = () => exportAs(b.dataset.x));
-  $('#bInfo').onclick = () => dlg(`<div class="info"><h2>국악채보 <span class="beta">시험판</span></h2><p>국악기 연주를 듣고 오선보와 정간보로 받아적는 앱이야. 한 악기가 한 음씩 내는 연주에 맞춰져 있어.</p>
+  $('#bInfo').onclick = () => dlg(`<div class="info"><h2>국악채보 <span class="beta">시험판</span></h2><p>국악기 연주를 듣고 오선보와 정간보로 받아적는 앱이야. 한 악기가 한 음씩 내는 연주에 맞춰져 있어.</p>${INSTS}<h3>시김새 부호</h3><div class="lg">${ORN.map(([k, t, s]) => `<span>${ornIcon(k)}${t}: ${s}</span>`).join('')}</div>
     <h3>아직 부족한 점</h3><ul><li>처음에는 뼈대가 되는 음 위주로 «읽기 쉽게» 적고, 떨거나 흘리는 음은 부호와 작은 음표로 적어. 어디까지 적을지는 «악보 자세함»에서 바꿀 수 있어. 빠진 음이나 부호는 손으로 다듬어야 해.</li><li>거문고와 가야금의 낮은 줄은 옥타브를 틀리게 적는 자리가 있어.</li><li>실제 악기를 마이크 앞에서 연주하는 시험은 아직 충분히 못 했어. 조용한 곳에서 써 줘.</li><li>반주나 여러 악기가 섞인 소리는 못 적어.</li></ul>
     <h3>녹음은 어디로 가나</h3><p>녹음과 악보는 지금 쓰는 브라우저 안에만 저장돼. 이 앱은 녹음을 서버로 보내지 않아.</p>
     <h3>오픈소스와 출처</h3><ul><li><a href="https://github.com/bsg980601-creator/gugak-chaebo" target="_blank" rel="noopener">소스 코드 (MIT)</a> · <a href="https://github.com/bsg980601-creator/gugak-chaebo/issues" target="_blank" rel="noopener">고칠 점 알려주기</a></li><li>악보 그리기: VexFlow (MIT)</li><li>피아노 소리: Salamander Grand Piano, Alexander Holm (CC BY 3.0)</li><li>서양악기 소리: FluidR3 GM, Frank Wen · MIDI.js Soundfonts (CC BY 3.0)</li></ul></div>`);
