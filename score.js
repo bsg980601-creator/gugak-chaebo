@@ -161,6 +161,7 @@
         const no = []; if (n) {
           if (k.tieIn) no.push('<tied type="stop"/>'); if (k.tieOut) no.push('<tied type="start"/>');
           if (!k.tieIn && n.o.includes('yo')) no.push('<ornaments><wavy-line type="start"/><wavy-line type="stop"/></ornaments>');
+          if (!k.tieIn && n.o.includes('jeon')) no.push('<ornaments><inverted-mordent/></ornaments>');
           if (!k.tieIn && n.o.includes('toe')) no.push('<articulations><falloff/></articulations>'); if (!k.tieIn && n.o.includes('chu')) no.push('<articulations><doit/></articulations>');
         }
         if (k.trip) { const f = !tk[i - 1] || !tk[i - 1].trip || tk[i - 1].beat !== k.beat, l = !tk[i + 1] || !tk[i + 1].trip || tk[i + 1].beat !== k.beat; if (f) no.push('<tuplet type="start"/>'); if (l) no.push('<tuplet type="stop"/>'); }

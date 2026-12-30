@@ -33,5 +33,11 @@ dialog{border:1px solid var(--ln);border-radius:10px;padding:20px;max-width:640p
 #toast{position:fixed;left:50%;bottom:210px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:8px;padding:9px 16px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:40;max-width:90vw}#toast.on{opacity:1}
 body.rec .tools,body.rec .pal,body.rec aside,body.rec .trans,body.rec .top{pointer-events:none;opacity:.45}
 @media(max-width:900px){aside{display:none;position:absolute;right:0;top:0;bottom:0;z-index:10;box-shadow:-6px 0 20px #0002}aside.open{display:grid}main{position:relative}.scroll{padding:8px}.paper{padding:18px 10px 40px}.tools{flex-wrap:nowrap;overflow-x:auto;flex:none}}
+/* 휴대폰: 버튼이 화면을 다 차지해 악보가 30px 밖에 안 보였다 → 녹음 중엔 도구를 접고, 율명은 음표 넣을 때만 */
+@media(max-width:600px){html,body{height:100dvh}.top{gap:4px;padding:5px 8px}.top button{padding:3px 7px;font-size:13px;min-height:30px}.logo{font-size:15px;margin-right:auto}.beta{font-size:11px;padding:1px 4px}#bHelp,.top .sp{display:none}
+.setup{gap:6px 8px;padding:6px 8px}.setup label{font-size:11.5px;gap:1px}.setup .lb{font-size:11.5px}.setup select{padding:4px 5px}.setup button{padding:5px 8px}.setup input[type=number]{width:50px}.setup input[type=range]{width:84px}.go{font-size:16px;min-height:42px;flex:1}.live{min-width:100%;gap:2px}#stat{font-size:13px}
+body:not(.input) .pal{display:none}body.rec .tools,body.rec .trans{display:none}.tools{padding:5px 8px}.scroll{padding:6px}.paper{padding:10px 8px 30px}.ttl #title{font-size:21px}.sub{margin:0 0 6px}
+.trans{flex-wrap:nowrap;overflow-x:auto;padding:5px 8px}.trans>*{flex:none;white-space:nowrap}#curI{display:none}#curve{height:80px}}
+@media(max-width:400px){.top button{padding:3px 5px;font-size:12px}.logo{line-height:1.1}.beta{display:table;font-size:10px;margin-top:2px}.setup input[type=range]{width:70px}}
 @media(min-width:901px){aside.shut{display:none}}
 @media print{@page{size:A4;margin:12mm}html,body{height:auto;display:block;background:#fff}.top,.setup,.tools,.pal,aside,.dock,#toast,.ov{display:none!important}main,.scroll{display:block;overflow:visible;padding:0}.paper{box-shadow:none;padding:0;max-width:none}.sys{break-inside:avoid}.sel path,.sel rect{fill:#000!important;stroke:#000!important}.jsel{fill:none!important}input::placeholder{color:transparent}}

@@ -20,7 +20,7 @@
   const blank = () => ({
     v: 1, id: 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), title: '', by: '',
     inst: LS('inst') || 'daegeum', meter: LS('meter') || 'jungjung', bpm: +(LS('bpm') || 84),
-    grid: 'auto', sens: 1, yo: 1, tm: 'auto', tune: 0, key: 0, clef: inst(LS('inst')).clef, hw: +(LS('hw') || 63), notes: [], bars: 4, origin: 0,
+    grid: 'auto', den: LS('den') || 'norm', sens: 1, yo: 1, tm: 'auto', tune: 0, key: 0, clef: inst(LS('inst')).clef, hw: +(LS('hw') || 63), notes: [], bars: 4, origin: 0,
   });
   let doc = blank(), rec = null; // rec = {pcm:Int16Array, sr, fr:{p,c,r}, inst}
   let sel = new Set(), caret = 0, dur = 12, input = false, view = LS('view') || 'staff', yl = LS('yl') || 'h';
@@ -55,7 +55,7 @@
   const snap = () => JSON.stringify(doc);
   function edit(f) { const b = snap(); f(); S.tidy(doc); if (snap() === b) return; undo.push(b); if (undo.length > 300) undo.shift(); redo = []; sync(); render(); save(); }
   function hist(a, b) {
-    if (!a.length) return; b.push(snap()); doc = JSON.parse(a.pop());
+    if (!a.length) return; b.push(snap()); doc = JSON.parse(a.pop()); $('#stat').textContent = `${doc.notes.length}개 음`;
     sel = new Set([...sel].filter(i => doc.notes.some(n => n.id === i))); sync(); render(); save();
   }
 
@@ -73,13 +73,13 @@
     const W = width(), N = S.bars(doc), list = [];
     for (let b = 0; b < N; b++) {
       const tk = S.tokens(doc, b);
-      list.push({ b, tk, w: Math.max(80, 24 + tk.reduce((a, k) => a + (k.full ? 50 : 17 + Math.sqrt(k.d) * 3.2 + (k.n && !k.tieIn ? k.n.gr.length * 13 : 0)), 0)) });
+      list.push({ b, tk, w: Math.max(80, 24 + tk.reduce((a, k) => a + (k.full ? 50 : 17 + Math.sqrt(k.d) * 3.2 + (k.n && !k.tieIn ? k.n.gr.length * 19 : 0)), 0)) });
     }
     const head = i => 44 + Math.abs(doc.key) * 11 + (i ? 0 : 34), lines = [];
     for (let i = 0; i < list.length;) {
       const av = W - 12 - head(lines.length); let w = 0, j = i;
       while (j < list.length && (j === i || w + list[j].w <= av)) w += list[j++].w;
-      lines.push({ bars: list.slice(i, j), f: j === list.length && lines.length ? Math.min(av / w, 1.35) : av / w }); i = j;
+      const z = Math.min(1.35, Math.max(1, w / av)); lines.push({ z, bars: list.slice(i, j), f: z > 1 ? (z * W - 12 - head(lines.length)) / w : /* 한 마디가 한 줄보다 길면 (중모리·진양조) 욱여넣지 않고 넓게 그려 줄여 보인다 */ j === list.length && lines.length ? Math.min(av / w, 1.35) : av / w }); i = j;
     }
     const host = $('#score');
     if (host.dataset.v !== 'staff') { host.innerHTML = ''; sys = []; host.dataset.v = 'staff'; }
@@ -89,7 +89,7 @@
       if (sys[i] && sys[i].key === key) return;
       let div = sys[i] && sys[i].div; if (!div) { div = document.createElement('div'); div.className = 'sys'; host.appendChild(div); }
       div.innerHTML = ''; div.dataset.i = i;
-      sys[i] = Object.assign(drawLine(div, ln, W, head(i), i, i === lines.length - 1), { key, div });
+      sys[i] = Object.assign(drawLine(div, ln, W * ln.z, head(i), i, i === lines.length - 1), { key, div });
     });
     while (sys.length > lines.length) sys.pop().div.remove();
   }
@@ -101,7 +101,7 @@
     const lyr = ln.bars.some(b => b.tk.some(k => k.n && k.n.w)) ? 20 : 0, H = 112 + top + bot + lyr;
     const r = new VF.Renderer(div, VF.Renderer.Backends.SVG); r.resize(W, H);
     const ctx = r.getContext(), svg = div.querySelector('svg');
-    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.removeAttribute('height'); svg.removeAttribute('width');
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.removeAttribute('height'); svg.removeAttribute('width'); svg.style.width = '100%'; svg.style.height = 'auto';
     const y = top - 8, toks = [], m = M(); let x = 4, prev = null;
     ln.bars.forEach((B, bi) => {
       const w = B.w * ln.f + (bi ? 0 : head), st = new VF.Stave(x, y, w), endBar = bi === ln.bars.length - 1;
@@ -134,6 +134,13 @@
       const tp = Object.values(tu).map(a => new VF.Tuplet(a, { num_notes: 3, notes_occupied: 2, bracketed: true, ratioed: false }));
       const v = new VF.Voice({ num_beats: 4, beat_value: 4 }).setMode(VF.Voice.Mode.SOFT); v.addTickables(vn);
       new VF.Formatter().joinVoices([v]).format([v], Math.max(20, st.getNoteEndX() - st.getNoteStartX() - 14 - (B.tk.length > 1 && (k => k.n && /toe|chu/.test(k.n.o))(B.tk[B.tk.length - 1]) ? 26 : 0)));
+      { // 꾸밈음·임시표가 앞 음에 겹치면 뒤로 밀고, 끝이 넘치면 거꾸로 당긴다 (VexFlow 는 짧은 음 사이에서 꾸밈음 폭을 못 지킨다)
+        let room = 0, free = 0; const C = v.getTickables().map(n => n.getTickContext()), X = C.map(c => c.getX()), end = X[X.length - 1], need = i => 13 + room + (B.tk[i - 1].dot ? 7 : 0) + ((B.tk[i].n && !B.tk[i].tieIn && B.tk[i].n.gr.length) || C[i].getMetrics().modLeftPx > 2 ? C[i].getMetrics().modLeftPx + (B.tk[i].n && !B.tk[i].tieIn && B.tk[i].n.gr.length ? 11 : 3) : 0);
+        free = end - X[0]; for (let i = 1; i < X.length; i++) free -= need(i); room = Math.max(0, Math.min(6, free / X.length)); // 남는 자리는 고르게 나눈다
+        for (let i = 1; i < X.length; i++) X[i] = Math.max(X[i], X[i - 1] + need(i));
+        if (X[X.length - 1] > end) { X[X.length - 1] = end; for (let i = X.length - 1; i > 0; i--) X[i - 1] = Math.min(X[i - 1], X[i] - need(i)); }
+        C.forEach((c, i) => c.setX(X[i]));
+      }
       v.draw(ctx, st); bm.forEach(b => b.setContext(ctx).draw()); tp.forEach(t => t.setContext(ctx).draw());
       const tie = (a, b) => new VF.StaveTie({ first_note: a, last_note: b, first_indices: [0], last_indices: [0] }).setContext(ctx).draw();
       B.tk.forEach((k, i) => {
@@ -146,10 +153,10 @@
       toks[toks.length - 1].x1 = x + w - 6; x += w;
     });
     for (const T of toks) {
-      const k = T.k; delete T.k; if (!k.n || k.tieIn) continue;
+      const k = T.k; delete T.k; if (k.n && !k.tieOut) { const z = k.n.o.filter(o => o === 'toe' || o === 'chu').slice(-1); if (z.length) ornMarks(svg, z, T.x + (k.dot ? 7 : 0), 0, 16, T.y); } if (!k.n || k.tieIn) continue; // 흘리기·밀기는 이어진 음의 «끝»에 하나만
       const n = k.n, yy = Math.min(y + 40, T.y) - 22 - (T.y > y + 58 ? 6 : 14);
       if (n.w) el(svg, 'text', { x: T.x + 5, y: H - 6, 'text-anchor': 'middle', 'font-size': 14 }, n.w);
-      ornMarks(svg, n.o, T.x + (k.dot ? 7 : 0), Math.max(9, yy), Math.min(70, Math.max(18, T.x1 - T.x - 6)), T.y);
+      ornMarks(svg, n.o.filter(o => o !== 'toe' && o !== 'chu'), T.x + (k.dot ? 7 : 0), Math.max(9, yy), Math.min(70, Math.max(16, T.x1 - T.x - 16)), T.y);
     }
     return { svg, toks, W, H, yBot: y + 80 };
   }
@@ -540,7 +547,7 @@
   // ───────── 연주하며 받아적기
   const WK = `registerProcessor('cap',class extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(1024);this.n=0}
     process(i){const c=i[0][0];if(c){if(!this.n)this.t=currentTime;this.b.set(c,this.n);this.n+=c.length;if(this.n>=1024){this.port.postMessage({t:this.t,b:this.b.slice()});this.n=0}}return true}})`;
-  const KEEP = ['inst', 'meter', 'bpm', 'grid', 'sens', 'yo', 'tm', 'hw'];
+  const KEEP = ['inst', 'meter', 'bpm', 'grid', 'den', 'sens', 'yo', 'tm', 'hw'];
   async function fresh() { stopPlay(); await saveNow(); const o = doc; doc = blank(); for (const k of KEEP) doc[k] = o[k]; doc.clef = inst(doc.inst).clef; rec = null; orgUrl = null; undo = []; redo = []; sel.clear(); input = false; caret = 0; cv.x = null; }
   async function startRec() {
     AC(); const mic = $('#mic').value, go = $('#go'); let stream; go.disabled = true;
@@ -583,7 +590,7 @@
     const sg = D.segment(fr, R.I0, { sens: doc.sens, yo: +doc.yo, tune: R.tune || 0 }).filter(long);
     if (sg.length) {
       if (R.first == null) { anchor(sg[0].a); $('#stat').textContent = '받아적는 중'; }
-      doc.tune = R.tune || 0; const q = S.quantize(sg, R.m, doc.bpm, doc.grid, R.I0); q.notes.forEach((k, i) => k.id = 'L' + i);
+      doc.tune = R.tune || 0; const q = S.engrave(sg, R.m, doc.bpm, doc.grid, R.I0, doc.den || 'full'); q.notes.forEach((k, i) => k.id = 'L' + i);
       doc.notes = q.notes; doc.origin = q.origin; if (sg.length % 6 === 1) doc.key = S.guessKey(doc.notes);
       render(); if (R.shown == null) R.shown = ac.currentTime; scrollTo(doc.notes[doc.notes.length - 1].t);
     } else drawCurve();
@@ -614,8 +621,8 @@
   function transcribe() {
     const I0 = inst(doc.inst); doc.tune = doc.tm === 'fix' ? 0 : D.estimateTune(rec.fr) || 0;
     const sg = D.segment(rec.fr, I0, { sens: +doc.sens, yo: +doc.yo, tune: doc.tune }); while (sg.length && !long(sg[0])) sg.shift();
-    const q = S.quantize(sg, M(), doc.bpm, doc.grid, I0); doc.notes = q.notes; doc.origin = q.origin; doc.pf = { o: q.origin, u: S.spt(M(), doc.bpm), k: 0 }; doc.bars = 1; doc.key = S.guessKey(q.notes);
-    if (q.notes.length) { const w = q.notes.reduce((a, n) => a + n.d, 0); doc.clef = q.notes.reduce((a, n) => a + n.p * n.d, 0) / w < 57 ? 'bass' : 'treble'; }
+    const q = S.engrave(sg, M(), doc.bpm, doc.grid, I0, doc.den || 'full', Array.from(D.voicing(rec.fr).q, v => v && v - doc.tune / 100)); doc.notes = q.notes; doc.origin = q.origin; doc.pf = { o: q.origin, u: S.spt(M(), doc.bpm), k: 0 }; doc.bars = 1; doc.key = S.guessKey(q.notes);
+    if (q.notes.length) { const w = q.notes.reduce((a, n) => a + n.d, 0); const led = f => q.notes.reduce((a, n) => a + f(n.p) * n.d, 0) / w; doc.clef = led(p => Math.max(0, 62 - p)) > led(p => Math.max(0, p - 59)) + 0.5 ? 'bass' : 'treble'; /* 덧줄이 적은 쪽 */ }
     sel.clear(); caret = 0; cv.x = null;
   }
   async function analyze(f, sr) {
@@ -634,7 +641,7 @@
   // ───────── 실제 음 곡선 (빨강=실제 소리, 초록 칸=악보의 음)
   const cv = { x: null, play: null, z: 90 }; let qv = null;
   function drawCurve() {
-    const c = $('#curve'), dpr = devicePixelRatio || 1, W = c.clientWidth, H = 130, x = c.getContext('2d'); if (c.width !== Math.round(W * dpr)) { c.width = Math.round(W * dpr); c.height = H * dpr; }
+    const c = $('#curve'), dpr = devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight || 130, x = c.getContext('2d'); if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
     x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H); const fr = R ? R.tr.frames : rec && rec.fr; if (!fr && !doc.notes.length) return;
     if (fr && (!qv || qv.fr !== fr.p || qv.n !== fr.p.length)) qv = { fr: fr.p, n: fr.p.length, q: D.voicing(fr).q };
     const m = M(), { X: org, u } = tb(), z = cv.z, span = W / z; let x0 = cv.x;
@@ -691,7 +698,7 @@
     const m = M(), cu = /^c(\d+)-(\d)/.exec(doc.meter), put = (id, v) => { const e = $(id); if (document.activeElement !== e) e.value = v; };
     timLabel(); $('#inst').value = doc.inst; $('#meter').value = cu ? 'custom' : doc.meter; $('#custL').hidden = !cu; if (cu) { $('#cN').value = cu[1]; $('#cD').value = cu[2]; }
     put('#bpm', doc.bpm); put('#title', doc.title); put('#by', doc.by); $('#bpmU').textContent = m.unit === S.C ? '(점4분음표 = 1박)' : '(4분음표 = 1박)';
-    for (const k of ['key', 'clef', 'hw', 'grid', 'sens', 'yo', 'tm']) $('#' + k).value = doc[k];
+    for (const k of ['key', 'clef', 'hw', 'grid', 'sens', 'yo', 'tm']) $('#' + k).value = doc[k]; $('#den').value = doc.den || 'full';
     $('#info').textContent = `${inst(doc.inst).name} · ${m.name} · ♩${m.unit === S.C ? '.' : ''} = ${doc.bpm}`; $('#tuneV').textContent = rec ? `이 녹음은 A=440보다 ${doc.tune > 0 ? '+' : ''}${doc.tune}센트` : '';
     pal(); $$('[data-v]').forEach(b => b.tagName === 'BUTTON' && b.classList.toggle('on', b.dataset.v === view)); for (const k of ['inst', 'meter', 'bpm', 'hw']) LS(k, doc[k]);
   }
@@ -739,11 +746,16 @@
     if (rec.inst !== doc.inst) { rec = Object.assign({}, rec, { fr: frOf(await analyze(Float32Array.from(rec.pcm, v => v / 32768), rec.sr)), inst: doc.inst }); saveAudio(); }
     edit(transcribe); $('#stat').textContent = `${doc.notes.length}개 음으로 다시 받아적었어 — 되돌리기 가능`; marks();
   };
+  $('#den').onchange = e => { // 녹음이 있으면 같은 녹음을 새 자세함으로 다시 적는다. 손으로 고친 것은 되돌리기로 돌아온다
+    const v = e.target.value; LS('den', v); if (!rec) { edit(() => { doc.den = v; }); return toast('녹음이 없는 악보라서 다음에 받아적을 때부터 적용돼'); }
+    if (rec.inst !== doc.inst) { doc.den = v; return $('#re').onclick(); }
+    edit(() => { doc.den = v; transcribe(); }); $('#stat').textContent = `${doc.notes.length}개 음으로 다시 적었어 — 되돌리기 가능`; marks();
+  };
   $('#bSide').onclick = () => { $('#side').classList.toggle(innerWidth > 900 ? 'shut' : 'open'); render(); }; $('#bLib').onclick = lib; $('#bNew').onclick = async () => { await fresh(); reset(); };
   $('#bFile').onclick = () => $('#fIn').click(); $('#fIn').onchange = e => { const f = e.target.files[0]; if (f) (/\.json$/i.test(f.name) ? importJson(f) : importAudio(f)).finally(() => { $('#fIn').value = ''; }); };
   $('#bExp').onclick = e => { e.stopPropagation(); $('#expPop').hidden = !$('#expPop').hidden; }; addEventListener('click', () => { $('#expPop').hidden = true; }); $$('[data-x]').forEach(b => b.onclick = () => exportAs(b.dataset.x));
   $('#bInfo').onclick = () => dlg(`<div class="info"><h2>국악채보 <span class="beta">시험판</span></h2><p>국악기 연주를 듣고 오선보와 정간보로 받아적는 앱이야. 한 악기가 한 음씩 내는 연주에 맞춰져 있어.</p>
-    <h3>아직 부족한 점</h3><ul><li>꺾는음, 흘러내리는 음까지 음표로 잘게 쪼개 적을 때가 많아. 받아적은 뒤 손으로 다듬어야 해.</li><li>거문고와 가야금의 낮은 줄은 옥타브를 틀리게 적는 자리가 있어.</li><li>실제 악기를 마이크 앞에서 연주하는 시험은 아직 충분히 못 했어. 조용한 곳에서 써 줘.</li><li>반주나 여러 악기가 섞인 소리는 못 적어.</li></ul>
+    <h3>아직 부족한 점</h3><ul><li>처음에는 뼈대가 되는 음 위주로 «읽기 쉽게» 적고, 떨거나 흘리는 음은 부호와 작은 음표로 적어. 어디까지 적을지는 «악보 자세함»에서 바꿀 수 있어. 빠진 음이나 부호는 손으로 다듬어야 해.</li><li>거문고와 가야금의 낮은 줄은 옥타브를 틀리게 적는 자리가 있어.</li><li>실제 악기를 마이크 앞에서 연주하는 시험은 아직 충분히 못 했어. 조용한 곳에서 써 줘.</li><li>반주나 여러 악기가 섞인 소리는 못 적어.</li></ul>
     <h3>녹음은 어디로 가나</h3><p>녹음과 악보는 지금 쓰는 브라우저 안에만 저장돼. 이 앱은 녹음을 서버로 보내지 않아.</p>
     <h3>오픈소스와 출처</h3><ul><li><a href="https://github.com/bsg980601-creator/gugak-chaebo" target="_blank" rel="noopener">소스 코드 (MIT)</a> · <a href="https://github.com/bsg980601-creator/gugak-chaebo/issues" target="_blank" rel="noopener">고칠 점 알려주기</a></li><li>악보 그리기: VexFlow (MIT)</li><li>피아노 소리: Salamander Grand Piano, Alexander Holm (CC BY 3.0)</li><li>서양악기 소리: FluidR3 GM, Frank Wen · MIDI.js Soundfonts (CC BY 3.0)</li></ul></div>`);
   $('#bHelp').onclick = () => dlg('<h2>단축키</h2><table>' + HELP.map(([k, t]) => `<tr><td><kbd>${k}</kbd></td><td>${t}</td></tr>`).join('') + '</table>');

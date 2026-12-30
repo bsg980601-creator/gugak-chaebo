@@ -40,10 +40,10 @@
       this._frames();
     }
     _frames() {
-      const { x, fs, W, tmin, tmax, d } = this, half = (W + tmax) / 2 | 0, rw = fs * 0.01 | 0;
+      const { x, fs, W, tmin, tmax, d } = this, half = (W + tmax) / 2 | 0, rw = fs * 0.01 | 0, need = Math.max(half + 2, Math.round(fs * 0.03) + 1);
       for (;;) {
         const c = Math.round(this.p.length * HOP * fs);
-        if (c + half + 2 > this.n) break;
+        if (c + need > this.n) break; // 배음 확인 창(_amps 앞뒤 30ms)까지 소리가 들어온 뒤에 잰다. 예전엔 모자라면 확인을 건너뛰어, 마이크로 받을 때만 해금이 한두 옥타브 위로 튀었다
         let e = 0; for (let j = Math.max(0, c - rw); j < c + rw; j++) e += x[j] * x[j];
         const db = 10 * Math.log10(e / (2 * rw) + 1e-12); this.r.push(db);
         if (db < -68 || c - half < 0) { this.p.push(0); this.c.push(0); continue; }

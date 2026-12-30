@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>국악채보 (시험판)</title><meta name="description" content="국악기 연주를 듣고 오선보와 정간보로 받아적는 웹앱. 시험판."><link rel="stylesheet" href="style.css?v=12291703"></head><body>
+<title>국악채보 (시험판)</title><meta name="description" content="국악기 연주를 듣고 오선보와 정간보로 받아적는 웹앱. 시험판."><link rel="stylesheet" href="style.css?v=12301245"></head><body>
 <header class="top">
   <b class="logo">국악채보 <span class="beta">시험판</span></b>
   <button id="bLib">보관함</button><button id="bNew">새 악보</button><button id="bFile">음원 넣기</button>
@@ -21,6 +21,7 @@
 </section>
 <section class="tools" id="tools" aria-label="고치기">
   <span class="g seg"><button data-v="staff" class="on">오선보</button><button data-v="jg">정간보</button></span>
+  <span class="g"><label class="den">악보 자세함 <select id="den" title="같은 녹음을 얼마나 자세히 적을지 고른다"><option value="bone">뼈대만</option><option value="norm">읽기 쉽게</option><option value="full">들린 그대로</option></select></label></span>
   <span class="g"><button id="undo" title="⌘Z">되돌리기</button><button id="redo" title="⇧⌘Z">다시</button></span>
   <span class="g"><button id="inp" title="N">음표 넣기</button></span>
   <span class="g" id="durs"></span>
@@ -61,5 +62,5 @@
   <canvas id="curve" height="130"></canvas>
 </section>
 <dialog id="dlg"></dialog><div id="toast" role="status"></div>
-<script src="vendor/vexflow.js?v=12291703"></script><script src="dsp.js?v=12291703"></script><script src="score.js?v=12291703"></script><script src="perf.js?v=12291703"></script><script src="app.js?v=12291703"></script>
+<script src="vendor/vexflow.js?v=12301245"></script><script src="dsp.js?v=12301245"></script><script src="score.js?v=12301245"></script><script src="engrave.js?v=12301245"></script><script src="perf.js?v=12301245"></script><script src="app.js?v=12301245"></script>
 </body></html>
